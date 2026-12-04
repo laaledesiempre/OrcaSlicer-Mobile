@@ -30,8 +30,8 @@ jobs:
       - name: Build debug APK
         run: ./gradlew :app:assembleDebug -PusePrebuiltNative=true --no-daemon --stacktrace
 
-      - name: Run headless tests
-        run: scripts/tests/run_e2e_tests.sh
+      - name: Run Moonraker headless tests
+        run: scripts/tests/run_e2e_tests.sh Moonraker
 
       - uses: actions/upload-artifact@v4
         with:

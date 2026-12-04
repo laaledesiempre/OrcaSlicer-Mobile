@@ -17,7 +17,11 @@ public class E2ETestRunner {
         int failed = 0;
 
         for (Method m : methods) {
-            if (m.getName().startsWith("test")) {
+            boolean matches = args.length == 0;
+            for (String filter : args) {
+                matches |= m.getName().contains(filter);
+            }
+            if (m.getName().startsWith("test") && matches) {
                 System.out.print("Running " + m.getName() + " ... ");
                 try {
                     m.invoke(null);

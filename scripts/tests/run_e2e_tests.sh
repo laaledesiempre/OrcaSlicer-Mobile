@@ -35,4 +35,4 @@ javac -d scripts/tests/bin \
 
 echo "=== 5. Running Headless E2E Test Suite ==="
 java -cp "scripts/tests/bin:$APP_CLASSES:$GRADLE_CLASSPATH:$JSON_JAR" \
-  scripts.tests.E2ETestRunner
+  scripts.tests.E2ETestRunner "$@"
