@@ -146,7 +146,7 @@ public class SliceMenu extends ListBedMenu {
         SliceBeam.EVENT_BUS.fireEvent(new NeedSnackbarEvent(SnackbarsLayout.Type.LOADING, R.string.MenuSliceSendToPrinterLoading).tag(tag));
         switch (type) {
             case "moonraker": {
-                Header[] headers = TextUtils.isEmpty(apiKey) ? new Header[0] : new Header[] {new BasicHeader("Authorization", "Bearer " + apiKey)};
+                Header[] uploadHeaders = TextUtils.isEmpty(apiKey) ? new Header[0] : new Header[] {new BasicHeader("Authorization", "Bearer " + apiKey)};
                 RequestParams params = new RequestParams();
                 try {
                     params.put("file", new FileInputStream(BedFragment.getTempGCodePath()), name, ContentType.TEXT_PLAIN.getMimeType());
@@ -156,7 +156,7 @@ public class SliceMenu extends ListBedMenu {
                 }
                 params.put("root", "gcodes");
 
-                client.post(SliceBeam.INSTANCE, MoonrakerUtils.uploadUrl(host), headers, params, null, new AsyncHttpResponseHandler() {
+                client.post(SliceBeam.INSTANCE, MoonrakerUtils.uploadUrl(host), uploadHeaders, params, null, new AsyncHttpResponseHandler() {
                     @Override
                     public void onSuccess(int statusCode, Header[] headers, byte[] responseBody) {
                         try {
@@ -171,7 +171,7 @@ public class SliceMenu extends ListBedMenu {
                         }
                         try {
                             StringEntity body = new StringEntity(MoonrakerUtils.printStartBody(name), ContentType.APPLICATION_JSON);
-                            client.post(SliceBeam.INSTANCE, MoonrakerUtils.printStartUrl(host), headers, body, ContentType.APPLICATION_JSON.getMimeType(), new AsyncHttpResponseHandler() {
+                            client.post(SliceBeam.INSTANCE, MoonrakerUtils.printStartUrl(host), uploadHeaders, body, ContentType.APPLICATION_JSON.getMimeType(), new AsyncHttpResponseHandler() {
                                 @Override
                                 public void onSuccess(int statusCode, Header[] headers, byte[] responseBody) {
                                     uploadSucceeded(tag, true);
