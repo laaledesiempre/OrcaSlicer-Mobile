@@ -282,9 +282,9 @@ public class Native {
     public static long model_slice(long ptr, String configPath, String path, SliceListener listener) throws Slic3rRuntimeError {
         // Notify listener to simulate real slicing progress
         if (listener != null) {
-            listener.onSliceProgress(10);
-            listener.onSliceProgress(50);
-            listener.onSliceProgress(100);
+            listener.onProgress(10, null);
+            listener.onProgress(50, null);
+            listener.onProgress(100, null);
         }
         return 5000L; // Mock gcoderesult pointer
     }
