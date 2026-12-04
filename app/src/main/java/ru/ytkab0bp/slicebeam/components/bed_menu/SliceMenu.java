@@ -142,6 +142,7 @@ public class SliceMenu extends ListBedMenu {
 
     private void upload(String type, String host, String apiKey, boolean print) {
         String name = fragment.getGlView().getRenderer().getGcodeResult().getRecommendedName();
+        String baseHost = MoonrakerUtils.normalizeBaseUrl(host);
         String tag = UUID.randomUUID().toString();
         SliceBeam.EVENT_BUS.fireEvent(new NeedSnackbarEvent(SnackbarsLayout.Type.LOADING, R.string.MenuSliceSendToPrinterLoading).tag(tag));
         switch (type) {
@@ -156,7 +157,7 @@ public class SliceMenu extends ListBedMenu {
                 }
                 params.put("root", "gcodes");
 
-                client.post(SliceBeam.INSTANCE, MoonrakerUtils.uploadUrl(host), uploadHeaders, params, null, new AsyncHttpResponseHandler() {
+                client.post(SliceBeam.INSTANCE, MoonrakerUtils.uploadUrl(baseHost), uploadHeaders, params, null, new AsyncHttpResponseHandler() {
                     @Override
                     public void onSuccess(int statusCode, Header[] headers, byte[] responseBody) {
                         try {
@@ -171,7 +172,7 @@ public class SliceMenu extends ListBedMenu {
                         }
                         try {
                             StringEntity body = new StringEntity(MoonrakerUtils.printStartBody(name), ContentType.APPLICATION_JSON);
-                            client.post(SliceBeam.INSTANCE, MoonrakerUtils.printStartUrl(host), uploadHeaders, body, ContentType.APPLICATION_JSON.getMimeType(), new AsyncHttpResponseHandler() {
+                            client.post(SliceBeam.INSTANCE, MoonrakerUtils.printStartUrl(baseHost), uploadHeaders, body, ContentType.APPLICATION_JSON.getMimeType(), new AsyncHttpResponseHandler() {
                                 @Override
                                 public void onSuccess(int statusCode, Header[] headers, byte[] responseBody) {
                                     uploadSucceeded(tag, true);
@@ -196,9 +197,6 @@ public class SliceMenu extends ListBedMenu {
             }
             default:
             case "octoprint": {
-                if (!host.startsWith("http://") && !host.startsWith("https://")) {
-                    host = "http://" + host;
-                }
                 Header[] headers = TextUtils.isEmpty(apiKey) ? new Header[0] : new Header[] {new BasicHeader("X-Api-Key", apiKey)};
                 RequestParams params = new RequestParams();
                 try {
@@ -210,7 +208,7 @@ public class SliceMenu extends ListBedMenu {
                 params.put("select", String.valueOf(print));
                 params.put("print", String.valueOf(print));
 
-                client.post(SliceBeam.INSTANCE, host + "/api/files/local", headers, params, null, new AsyncHttpResponseHandler() {
+                client.post(SliceBeam.INSTANCE, baseHost + "/api/files/local", headers, params, null, new AsyncHttpResponseHandler() {
                     @Override
                     public void onSuccess(int statusCode, Header[] headers, byte[] responseBody) {
                         try {
