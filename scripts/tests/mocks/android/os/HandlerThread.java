@@ -5,6 +5,10 @@ public class HandlerThread extends Thread {
         super(name);
     }
 
+    public HandlerThread(String name, int priority) {
+        super(name);
+    }
+
     public Looper getLooper() {
         return Looper.getMainLooper();
     }
