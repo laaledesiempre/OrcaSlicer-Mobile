@@ -806,8 +806,8 @@ public abstract class ProfileListFragment extends Fragment {
                         String[] labels;
                         String[] values;
                         if (Objects.equals("host_type", def.key)) {
-                            labels = new String[]{"OctoPrint"};
-                            values = new String[]{"octoprint"};
+                            labels = new String[]{"OctoPrint", "Klipper (via Moonraker)"};
+                            values = new String[]{"octoprint", "moonraker"};
                         } else {
                             labels = new String[def.enumLabels.length];
                             values = def.enumValues;

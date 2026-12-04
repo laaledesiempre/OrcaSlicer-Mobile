@@ -9,6 +9,7 @@ import ru.ytkab0bp.slicebeam.slic3r.Slic3rConfigWrapper;
 import ru.ytkab0bp.slicebeam.config.ConfigObject;
 import ru.ytkab0bp.slicebeam.SliceBeam;
 import ru.ytkab0bp.slicebeam.utils.FillBedPlanner;
+import ru.ytkab0bp.slicebeam.utils.MoonrakerUtils;
 import ru.ytkab0bp.slicebeam.utils.Prefs;
 import ru.ytkab0bp.slicebeam.utils.Vec3d;
 
@@ -19,6 +20,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.HashMap;
+
+import org.json.JSONException;
+import org.json.JSONObject;
 
 public class E2ETestSuite {
 
@@ -1255,5 +1259,32 @@ public class E2ETestSuite {
         
         assertTrue(Native.getMockModels().isEmpty(), "All models must be cleared after environment reset");
         assertTrue(SliceBeam.CONFIG == null, "Configuration must be cleared after environment reset");
+    }
+
+    public static void testMoonrakerEndpoints() {
+        assertEquals("http://192.168.1.50:7125/server/files/upload", MoonrakerUtils.uploadUrl("192.168.1.50:7125/"), "Moonraker upload endpoint should add HTTP and normalize trailing slash");
+        assertEquals("https://printer.local/printer/print/start", MoonrakerUtils.printStartUrl(" https://printer.local/ "), "Moonraker print endpoint should preserve HTTPS");
+    }
+
+    public static void testMoonrakerPrintStartBody() throws JSONException {
+        JSONObject body = new JSONObject(MoonrakerUtils.printStartBody("cube.gcode"));
+        assertEquals("cube.gcode", body.getString("filename"), "Moonraker print start body should contain the uploaded filename");
+        assertEquals(1, body.length(), "Moonraker print start body should only contain filename");
+    }
+
+    public static void testMoonrakerUploadResponseValidation() {
+        try {
+            MoonrakerUtils.validateUploadResponse("{\"result\":{\"item\":{\"path\":\"cube.gcode\"}}}".getBytes());
+        } catch (JSONException e) {
+            throw new AssertionError("Valid Moonraker upload response was rejected", e);
+        }
+
+        boolean rejected = false;
+        try {
+            MoonrakerUtils.validateUploadResponse("{\"error\":{\"message\":\"Unauthorized\"}}".getBytes());
+        } catch (JSONException e) {
+            rejected = true;
+        }
+        assertTrue(rejected, "Moonraker error response should be rejected");
     }
 }

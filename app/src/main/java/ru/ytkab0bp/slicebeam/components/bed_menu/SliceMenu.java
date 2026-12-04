@@ -45,6 +45,7 @@ import java.util.UUID;
 
 import cz.msebera.android.httpclient.Header;
 import cz.msebera.android.httpclient.entity.ContentType;
+import cz.msebera.android.httpclient.entity.StringEntity;
 import cz.msebera.android.httpclient.message.BasicHeader;
 import ru.ytkab0bp.slicebeam.BuildConfig;
 import ru.ytkab0bp.slicebeam.MainActivity;
@@ -62,6 +63,7 @@ import ru.ytkab0bp.slicebeam.slic3r.GCodeViewer;
 import ru.ytkab0bp.slicebeam.slic3r.Slic3rLocalization;
 import ru.ytkab0bp.slicebeam.theme.IThemeView;
 import ru.ytkab0bp.slicebeam.theme.ThemesRepo;
+import ru.ytkab0bp.slicebeam.utils.MoonrakerUtils;
 import ru.ytkab0bp.slicebeam.utils.Prefs;
 import ru.ytkab0bp.slicebeam.utils.ViewUtils;
 import ru.ytkab0bp.slicebeam.view.DividerView;
@@ -77,7 +79,7 @@ public class SliceMenu extends ListBedMenu {
         client.setMaxRetriesAndTimeout(0, 10000);
     }
 
-    private final static List<String> SUPPORTED_SEND = Collections.singletonList("octoprint");
+    private final static List<String> SUPPORTED_SEND = Arrays.asList("octoprint", "moonraker");
     private int lastUid;
 
     @Override
@@ -140,20 +142,70 @@ public class SliceMenu extends ListBedMenu {
 
     private void upload(String type, String host, String apiKey, boolean print) {
         String name = fragment.getGlView().getRenderer().getGcodeResult().getRecommendedName();
+        String tag = UUID.randomUUID().toString();
+        SliceBeam.EVENT_BUS.fireEvent(new NeedSnackbarEvent(SnackbarsLayout.Type.LOADING, R.string.MenuSliceSendToPrinterLoading).tag(tag));
         switch (type) {
+            case "moonraker": {
+                Header[] headers = TextUtils.isEmpty(apiKey) ? new Header[0] : new Header[] {new BasicHeader("Authorization", "Bearer " + apiKey)};
+                RequestParams params = new RequestParams();
+                try {
+                    params.put("file", new FileInputStream(BedFragment.getTempGCodePath()), name, ContentType.TEXT_PLAIN.getMimeType());
+                } catch (FileNotFoundException e) {
+                    uploadFailed(tag, e, null);
+                    return;
+                }
+                params.put("root", "gcodes");
+
+                client.post(SliceBeam.INSTANCE, MoonrakerUtils.uploadUrl(host), headers, params, null, new AsyncHttpResponseHandler() {
+                    @Override
+                    public void onSuccess(int statusCode, Header[] headers, byte[] responseBody) {
+                        try {
+                            MoonrakerUtils.validateUploadResponse(responseBody);
+                        } catch (JSONException e) {
+                            onFailure(statusCode, headers, responseBody, e);
+                            return;
+                        }
+                        if (!print) {
+                            uploadSucceeded(tag, false);
+                            return;
+                        }
+                        try {
+                            StringEntity body = new StringEntity(MoonrakerUtils.printStartBody(name), ContentType.APPLICATION_JSON);
+                            client.post(SliceBeam.INSTANCE, MoonrakerUtils.printStartUrl(host), headers, body, ContentType.APPLICATION_JSON.getMimeType(), new AsyncHttpResponseHandler() {
+                                @Override
+                                public void onSuccess(int statusCode, Header[] headers, byte[] responseBody) {
+                                    uploadSucceeded(tag, true);
+                                }
+
+                                @Override
+                                public void onFailure(int statusCode, Header[] headers, byte[] responseBody, Throwable error) {
+                                    uploadFailed(tag, error, responseBody);
+                                }
+                            });
+                        } catch (Exception e) {
+                            uploadFailed(tag, e, null);
+                        }
+                    }
+
+                    @Override
+                    public void onFailure(int statusCode, Header[] headers, byte[] responseBody, Throwable error) {
+                        uploadFailed(tag, error, responseBody);
+                    }
+                });
+                break;
+            }
             default:
-            case "octoprint":
-                if (!host.startsWith("http://")) {
+            case "octoprint": {
+                if (!host.startsWith("http://") && !host.startsWith("https://")) {
                     host = "http://" + host;
                 }
-                String tag = UUID.randomUUID().toString();
-                SliceBeam.EVENT_BUS.fireEvent(new NeedSnackbarEvent(SnackbarsLayout.Type.LOADING, R.string.MenuSliceSendToPrinterLoading).tag(tag));
                 Header[] headers = TextUtils.isEmpty(apiKey) ? new Header[0] : new Header[] {new BasicHeader("X-Api-Key", apiKey)};
                 RequestParams params = new RequestParams();
                 try {
                     params.put("file", new FileInputStream(BedFragment.getTempGCodePath()), name, ContentType.TEXT_PLAIN.getMimeType());
                 } catch (FileNotFoundException e) {
-                    throw new RuntimeException(e);
+                    uploadFailed(tag, e, null);
+                    return;
                 }
                 params.put("select", String.valueOf(print));
                 params.put("print", String.valueOf(print));
@@ -166,8 +218,7 @@ public class SliceMenu extends ListBedMenu {
                             if (!obj.has("action") && !obj.has("files")) {
                                 throw new JSONException(obj.toString());
                             }
-                            SliceBeam.EVENT_BUS.fireEvent(new NeedDismissSnackbarEvent(tag));
-                            SliceBeam.EVENT_BUS.fireEvent(new NeedSnackbarEvent(print ? SnackbarsLayout.Type.INFO : SnackbarsLayout.Type.DONE, print ? R.string.MenuSliceSendToPrinterPrintStarted : R.string.MenuSliceSendToPrinterOK));
+                            uploadSucceeded(tag, print);
                         } catch (JSONException e) {
                             onFailure(statusCode, headers, responseBody, e);
                         }
@@ -175,16 +226,27 @@ public class SliceMenu extends ListBedMenu {
 
                     @Override
                     public void onFailure(int statusCode, Header[] headers, byte[] responseBody, Throwable error) {
-                        SliceBeam.EVENT_BUS.fireEvent(new NeedDismissSnackbarEvent(tag));
-                        ViewUtils.postOnMainThread(() -> new BeamAlertDialogBuilder(fragment.getContext())
-                                .setTitle(R.string.MenuSliceSendToPrinterFailed)
-                                .setMessage(error.toString())
-                                .setPositiveButton(android.R.string.ok, null)
-                                .show());
+                        uploadFailed(tag, error, responseBody);
                     }
                 });
                 break;
+            }
         }
+    }
+
+    private void uploadSucceeded(String tag, boolean print) {
+        SliceBeam.EVENT_BUS.fireEvent(new NeedDismissSnackbarEvent(tag));
+        SliceBeam.EVENT_BUS.fireEvent(new NeedSnackbarEvent(print ? SnackbarsLayout.Type.INFO : SnackbarsLayout.Type.DONE, print ? R.string.MenuSliceSendToPrinterPrintStarted : R.string.MenuSliceSendToPrinterOK));
+    }
+
+    private void uploadFailed(String tag, Throwable error, byte[] responseBody) {
+        SliceBeam.EVENT_BUS.fireEvent(new NeedDismissSnackbarEvent(tag));
+        String message = responseBody != null && responseBody.length > 0 ? new String(responseBody) : String.valueOf(error);
+        ViewUtils.postOnMainThread(() -> new BeamAlertDialogBuilder(fragment.getContext())
+                .setTitle(R.string.MenuSliceSendToPrinterFailed)
+                .setMessage(message)
+                .setPositiveButton(android.R.string.ok, null)
+                .show());
     }
 
     @Override
