@@ -7,18 +7,18 @@ cd "$(dirname "$0")/../.."
 echo "=== 1. Preparing directories ==="
 mkdir -p scripts/tests/bin
 
-echo "=== 2. Compiling mock stubs and shadow classes ==="
-find scripts/tests/mocks -name "*.java" > compile_mocks.txt
-javac -d scripts/tests/bin @compile_mocks.txt
-rm compile_mocks.txt
-
-echo "=== 3. Resolving Android SDK and Gradle Classpath ==="
+echo "=== 2. Resolving Android SDK and Gradle Classpath ==="
 SDK_DIR=$(grep 'sdk.dir' local.properties | cut -d'=' -f2 | xargs)
 ANDROID_JAR=$(ls -1d "$SDK_DIR"/platforms/android-* | sort -V | tail -n1)/android.jar
 echo "Using Android SDK Platform JAR: $ANDROID_JAR"
 
 # Run Gradle printClasspath task to extract all dependency paths dynamically
 GRADLE_CLASSPATH=$(./gradlew -q -I scripts/tests/init.gradle :app:printClasspath | grep "CLASSPATH_ENTRY:" | cut -d':' -f2- | tr '\n' ':')
+
+echo "=== 3. Compiling mock stubs and shadow classes ==="
+find scripts/tests/mocks -name "*.java" > compile_mocks.txt
+javac -d scripts/tests/bin -cp "$GRADLE_CLASSPATH:$ANDROID_JAR" @compile_mocks.txt
+rm compile_mocks.txt
 
 echo "=== 4. Compiling E2ETestSuite and E2ETestRunner ==="
 javac -d scripts/tests/bin \
