@@ -3,9 +3,9 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 APK_DIR="$ROOT/vendor/upstream-apk"
-APK="$APK_DIR/SliceBeam_0.3.0.apk"
+APK="$APK_DIR/OrcaSlicerMobile_0.4.6.apk"
 OUT="$ROOT/app/src/prebuiltNative/jniLibs"
-URL="https://github.com/utkabobr/SliceBeam/releases/download/0.3.0/SliceBeam_dd7a6ddf1d.apk"
+URL="https://github.com/CodeMasterCody3D/OrcaSlicer-Mobile/releases/download/0.4.6/OrcaSlicerMobile_6fc2e14b9a.apk"
 
 mkdir -p "$APK_DIR" "$OUT"
 
