@@ -32,7 +32,7 @@ public final class MoonrakerUtils {
     public static void validateUploadResponse(byte[] responseBody) throws JSONException {
         JSONObject response = new JSONObject(new String(responseBody));
         JSONObject result = response.optJSONObject("result");
-        if (result == null || result.optJSONObject("item") == null) {
+        if (response.optJSONObject("item") == null && (result == null || result.optJSONObject("item") == null)) {
             throw new JSONException(response.toString());
         }
     }

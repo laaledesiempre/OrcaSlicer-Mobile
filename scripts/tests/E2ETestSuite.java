@@ -1275,6 +1275,7 @@ public class E2ETestSuite {
     public static void testMoonrakerUploadResponseValidation() {
         try {
             MoonrakerUtils.validateUploadResponse("{\"result\":{\"item\":{\"path\":\"cube.gcode\"}}}".getBytes());
+            MoonrakerUtils.validateUploadResponse("{\"item\":{\"path\":\"cube.gcode\"},\"print_started\":false,\"print_queued\":false,\"action\":\"create_file\"}".getBytes());
         } catch (JSONException e) {
             throw new AssertionError("Valid Moonraker upload response was rejected", e);
         }
